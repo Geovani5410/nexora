@@ -290,3 +290,14 @@ h1,h2,h3,h4,.hubc li,.oc{-webkit-hyphens:manual;hyphens:manual}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:1.2rem}
 .vitem h3{font-size:1rem;margin-bottom:.5rem}
 @media (max-width:899px){.conv-top{grid-template-columns:1fr}.conv-top .doc{max-width:300px}}
+
+/* Documentos: miniatura de ancho uniforme */
+.soon .doc{width:100%;max-width:280px;margin:0 auto}
+.conv-top .doc{margin:0}
+
+/* ===== Tarjeta de presentación digital (misma animación que misión y visión) ===== */
+.cardflip{display:block;max-width:560px;margin-top:1rem}
+.cardflip .flip{width:100%}
+.imgface{display:block;min-height:0;padding:0;border-radius:20px;overflow:hidden;background:transparent;box-shadow:0 10px 30px rgba(46,26,92,.18)}
+.back.imgface{background:transparent;box-shadow:0 10px 30px rgba(46,26,92,.18)}
+.imgface img{display:block;width:100%;height:auto;border-radius:0}

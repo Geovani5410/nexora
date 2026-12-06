@@ -53,4 +53,12 @@ videos.forEach(v => {
   });
 });
 
+// Imágenes cuya extensión puede variar (img/1 e img/2: png, jpg, jpeg o webp)
+document.querySelectorAll('img[data-base]').forEach(img => {
+  const exts = ['png', 'jpg', 'jpeg', 'webp', 'PNG', 'JPG', 'JPEG']; let k = 0;
+  const next = () => { if (k < exts.length) img.src = img.dataset.base + '.' + exts[k++]; };
+  img.addEventListener('error', next);
+  next();
+});
+
 document.getElementById('year').textContent = new Date().getFullYear();
