@@ -1,0 +1,19 @@
+name: Sincronizar con Nexora Pages
+
+on:
+  push:
+    branches:
+      - main  # Si tu rama principal se llama "master", cámbialo aquí
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código actual
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Enviar cambios a Nexora
+        run: |
+          git push --force https://nexora:${{ secrets.NEXORA_TOKEN }}@github.com/nexora/Neoxorav1.git HEAD:main
