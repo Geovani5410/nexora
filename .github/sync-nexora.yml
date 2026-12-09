@@ -16,4 +16,4 @@ jobs:
 
       - name: Enviar cambios a Nexora
         run: |
-          git push --force https://nexora:${{ secrets.NEXORA_TOKEN }}@github.com/nexora/Neoxorav1.git HEAD:main
+          git push --force https://nexora:${{ secrets.NEXORA_TOKEN }}@github.com/nexoraconsultoria746-stack/Neoxorav1.git HEAD:main
