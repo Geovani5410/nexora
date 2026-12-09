@@ -301,3 +301,12 @@ h1,h2,h3,h4,.hubc li,.oc{-webkit-hyphens:manual;hyphens:manual}
 .imgface{display:block;min-height:0;padding:0;border-radius:20px;overflow:hidden;background:transparent;box-shadow:0 10px 30px rgba(46,26,92,.18)}
 .back.imgface{background:transparent;box-shadow:0 10px 30px rgba(46,26,92,.18)}
 .imgface img{display:block;width:100%;height:auto;border-radius:0}
+
+/* ===== Maqueta 3D (Instalaciones): visor responsive =====
+   El visor (maqueta-v1.html) ya se redimensiona solo dentro de su iframe;
+   aquí solo se le da al contenedor un tamaño real y fluido, para que no
+   se quede con el 300x150px por defecto del navegador. */
+.maqueta{width:100%;height:70vh;height:70dvh;min-height:420px;max-height:680px;border-radius:28px;overflow:hidden;background:#1a1822;box-shadow:0 0 0 2px var(--tint),0 8px 22px rgba(46,26,92,.12)}
+.maqueta iframe{display:block;width:100%;height:100%;border:0}
+@media (max-width:899px){.maqueta{height:65vh;height:65dvh;min-height:360px;max-height:560px}}
+@media (max-width:519px){.maqueta{height:60vh;height:60dvh;min-height:320px;max-height:480px;border-radius:20px}}
