@@ -3,7 +3,7 @@ name: Sincronizar con Nexora Pages
 on:
   push:
     branches:
-      - main  # Si tu rama principal se llama "master", cámbialo aquí
+      - main
 
 jobs:
   sync:
