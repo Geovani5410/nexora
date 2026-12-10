@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEXORA - Modelo Arquitectónico 3D</title>
+  <link rel="icon" type="image/png" href="img/logo-sm.png">
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -136,10 +137,8 @@
 
   <!-- Pantalla de Carga Elegante -->
   <div id="loader-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#1f1826] text-white transition-opacity duration-500">
-    <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#6C3483] to-[#4A1954] border-2 border-white/30 flex items-center justify-center shadow-2xl mb-4 animate-pulse">
-      <svg class="w-9 h-9 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M12 3v18M5 8c2.5-2 5.5-2 7 0 1.5-2 4.5-2 7 0M4 14c3-2 6-2 8 0 2-2 5-2 8 0" stroke-linecap="round"/>
-      </svg>
+    <div class="w-16 h-16 rounded-2xl bg-white border-2 border-white/30 flex items-center justify-center shadow-2xl mb-4 animate-pulse p-2.5">
+      <img src="img/logo-sm.png" alt="NEXORA" class="w-full h-full object-contain">
     </div>
     <h1 class="text-xl font-extrabold tracking-wide">NEXORA 3D</h1>
     <p class="text-xs text-purple-200/80 mt-1">Construyendo maqueta arquitectónica...</p>
@@ -149,10 +148,8 @@
   <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
     <!-- Identidad NEXORA -->
     <div class="pointer-events-auto flex items-center gap-3 bg-white/90 backdrop-blur-md border border-purple-900/15 px-3.5 py-2 rounded-2xl shadow-lg">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6C3483] to-[#481752] flex items-center justify-center text-white shadow-sm shrink-0">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-          <path d="M12 21V9m0 0C12 5.5 9.5 4 7.5 4.5 5.5 5 4.5 7 5.5 9c-1.5 1-1.5 3.5.5 4.5m6-4.5c0-3.5 2.5-5 4.5-4.5 2 .5 3 2.5 2 4.5 1.5 1 1.5 3.5-.5 4.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+      <div class="w-9 h-9 rounded-xl bg-white ring-1 ring-purple-900/10 flex items-center justify-center shadow-sm shrink-0 overflow-hidden p-1">
+        <img src="img/logo-sm.png" alt="NEXORA" class="w-full h-full object-contain">
       </div>
       <div>
         <div class="flex items-center gap-2">
@@ -368,9 +365,25 @@
     // =========================================================================
     // 2. INICIALIZACIÓN DE ESCENA, CÁMARA, RENDERER Y CONTROLES
     // =========================================================================
+    // Fondo de cielo degradado (en vez de un color plano) para dar más ambiente
+    function createSkyGradientTexture(topHex, bottomHex) {
+      const c = document.createElement('canvas');
+      c.width = 2; c.height = 256;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, topHex);
+      grad.addColorStop(0.6, bottomHex);
+      grad.addColorStop(1, bottomHex);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 2, 256);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x282433);
+    scene.background = createSkyGradientTexture('#6a5aa0', '#282433');
     scene.fog = new THREE.FogExp2(0x282433, 0.0085);
 
     const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 200);
@@ -498,6 +511,30 @@
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(4, 3);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createFacadePanelTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f7f5f0';
+      ctx.fillRect(0, 0, 512, 256);
+      // Líneas de paneles verticales sutiles
+      ctx.strokeStyle = 'rgba(120,100,140,0.16)';
+      ctx.lineWidth = 2;
+      const cols = 10;
+      for (let i = 1; i < cols; i++) {
+        const x = (512 / cols) * i;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+      }
+      // Franja de zócalo inferior
+      ctx.fillStyle = 'rgba(91,44,111,0.1)';
+      ctx.fillRect(0, 214, 512, 8);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 1);
       tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
     }
@@ -662,6 +699,7 @@
     // =========================================================================
     const MAT = {
       wallWhite: new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.65, metalness: 0.02 }),
+      facadePanel: new THREE.MeshStandardMaterial({ map: createFacadePanelTexture(), roughness: 0.55, metalness: 0.03 }),
       wallTopTrim: new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 0.5 }),
       purpleAccent: new THREE.MeshStandardMaterial({ color: 0x5B2C6F, roughness: 0.45, metalness: 0.05 }),
       purpleBright: new THREE.MeshStandardMaterial({ color: 0x6C3483, roughness: 0.4, metalness: 0.08 }),
@@ -897,6 +935,26 @@
       worldGroup.add(g);
     }
 
+    // Poste de luz exterior: encendido con glow cálido en modo "Tarde"
+    const streetLights = [];
+    function createStreetLamp(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 10), MAT.darkMetal);
+      pole.position.y = 1.3;
+      pole.castShadow = true;
+      g.add(pole);
+      const headMat = new THREE.MeshStandardMaterial({ color: 0xfff1cf, emissive: 0x000000, emissiveIntensity: 0, roughness: 0.3 });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), headMat);
+      head.position.y = 2.7;
+      g.add(head);
+      const bulbLight = new THREE.PointLight(0xffd9a0, 0, 6, 2);
+      bulbLight.position.y = 2.68;
+      g.add(bulbLight);
+      worldGroup.add(g);
+      streetLights.push({ head, light: bulbLight });
+    }
+
     // =========================================================================
     // 7. CONSTRUCCIÓN DE LA PLANTA ARQUITECTÓNICA DE NEXORA
     // =========================================================================
@@ -928,12 +986,12 @@
       // -----------------------------------------------------------------------
       // MUROS PERIMETRALES E INTERIORES (CUTAWAY)
       // -----------------------------------------------------------------------
-      // Muro trasero continuo (Z = -9.7)
-      createWall(-15.1, -9.7, 15.3, -9.7);
+      // Muro trasero continuo (Z = -9.7) — fachada con paneles sutiles
+      createWall(-15.1, -9.7, 15.3, -9.7, WALL_H, WALL_T, MAT.facadePanel);
 
-      // Muro exterior izquierdo (X = -15.1) y derecho (X = 15.3)
-      createWall(-15.1, -9.7, -15.1, 6.5);
-      createWall(15.3, -9.7, 15.3, 6.5);
+      // Muro exterior izquierdo (X = -15.1) y derecho (X = 15.3) — misma fachada
+      createWall(-15.1, -9.7, -15.1, 6.5, WALL_H, WALL_T, MAT.facadePanel);
+      createWall(15.3, -9.7, 15.3, 6.5, WALL_H, WALL_T, MAT.facadePanel);
 
       // Divisiones Ala Izquierda (2 columnas x 3 filas)
       createWall(-9.4, -9.7, -9.4, 6.5);   // Columna central ala izq
@@ -1130,6 +1188,21 @@
       createGlassPartition(-1.65, 6.5, 7.85, 6.5, 2.25);
       createPottedPlant(-2.8, 7.2, 1.15);
       createPottedPlant(9.0, 7.2, 1.15);
+
+      // Letrero con el logotipo real de NEXORA sobre el acceso principal
+      addBox(1.9, 1.9, 0.1, MAT.purpleAccent, 3.1, 2.55, 6.7, worldGroup, false, false);
+      new THREE.TextureLoader().load('img/logo.png', (logoTex) => {
+        logoTex.colorSpace = THREE.SRGBColorSpace;
+        const ratio = (logoTex.image && logoTex.image.width) ? logoTex.image.height / logoTex.image.width : 1;
+        const signMat = new THREE.MeshStandardMaterial({ map: logoTex, transparent: true, roughness: 0.35 });
+        const signPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55 * ratio), signMat);
+        signPlane.position.set(3.1, 2.55, 6.78);
+        worldGroup.add(signPlane);
+      });
+
+      // Postes de luz flanqueando el acceso principal
+      createStreetLamp(-2.0, 8.6);
+      createStreetLamp(8.2, 8.6);
 
       // -----------------------------------------------------------------------
       // 13. EXTERIOR FRONTAL: ÁREA VERDE, ACCESO PEATONAL Y ESTACIONAMIENTO
@@ -1353,7 +1426,7 @@
       isWarmEvening = !isWarmEvening;
       const lbl = document.getElementById('light-toggle-text');
       if (isWarmEvening) {
-        scene.background.setHex(0x1b1526);
+        scene.background = createSkyGradientTexture('#3a2a52', '#ffb469');
         scene.fog.color.setHex(0x1b1526);
         sunLight.color.setHex(0xffb469);
         sunLight.intensity = 1.45;
@@ -1361,7 +1434,7 @@
         hemiLight.intensity = 0.65;
         lbl.textContent = 'Tarde';
       } else {
-        scene.background.setHex(0x282433);
+        scene.background = createSkyGradientTexture('#6a5aa0', '#282433');
         scene.fog.color.setHex(0x282433);
         sunLight.color.setHex(0xfff4e0);
         sunLight.intensity = 1.55;
@@ -1369,6 +1442,11 @@
         hemiLight.intensity = 0.85;
         lbl.textContent = 'Día';
       }
+      streetLights.forEach(s => {
+        s.light.intensity = isWarmEvening ? 1.3 : 0;
+        s.head.material.emissive.setHex(isWarmEvening ? 0xffcf80 : 0x000000);
+        s.head.material.emissiveIntensity = isWarmEvening ? 1.1 : 0;
+      });
     });
 
     // Interrumpir animación de cámara si el usuario arrastra manualmente
