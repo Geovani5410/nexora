@@ -34,6 +34,11 @@ img{max-width:100%;height:auto;border-radius:28px}
 .reveal{opacity:0;transform:translateY(24px);transition:opacity .7s,transform .7s;will-change:opacity,transform}
 .reveal.in{opacity:1;transform:none;will-change:auto}
 
+
+/* Tarjeta de foto real (sin marco punteado), llena el recuadro */
+.photo-card{border-radius:28px;overflow:hidden;box-shadow:0 0 0 2px var(--tint);min-height:clamp(220px,30vw,300px)}
+.photo-card img{display:block;width:100%;height:100%;object-fit:cover;border-radius:0}
+
 /* Inicio */
 .hero{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:1.1fr .9fr;gap:2rem;align-items:center;padding:4rem var(--pad);background:linear-gradient(135deg,var(--bg) 40%,var(--tint));overflow:hidden}
 h1{font-size:clamp(2rem,4.6vw,3.8rem);font-weight:800;color:var(--ink);margin-bottom:1.2rem}
