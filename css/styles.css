@@ -351,3 +351,7 @@ h1,h2,h3,h4,.hubc li,.oc{-webkit-hyphens:manual;hyphens:manual}
 .radio-fill{height:100%;width:0;background:var(--mint);border-radius:999px}
 .radio-time{display:flex;justify-content:space-between;font-size:.72rem;color:var(--lilac);margin-top:.35rem;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.radio-player.playing .radio-eq span,.radio-player.playing .radio-live i{animation:none}}
+/* ===== Pie siempre al fondo y lema del menú sin justificar ===== */
+.page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;box-sizing:border-box}
+.page>main{flex:1 0 auto}
+.side-note{text-align:left}
