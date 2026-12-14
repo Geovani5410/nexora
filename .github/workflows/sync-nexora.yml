@@ -12,13 +12,14 @@ jobs:
       - name: Descargar código actual
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
 
       - name: Enviar cambios a Nexora
         run: |
           git config user.name "Geovani5410"
           git config user.email "geovani@users.noreply.github.com"
+          # Un solo commit sin historial: evita arrastrar los antiguos punteros de LFS
+          git checkout --orphan sync
           git rm -rf .github
           git commit -m "Sync sin workflows"
-          git push --force https://x-access-token:${{ secrets.NEXORA_TOKEN }}@github.com/nexoraconsultoria746-stack/Nexoraa.git HEAD:main
+          git push --force https://x-access-token:${{ secrets.NEXORA_TOKEN }}@github.com/nexoraconsultoria746-stack/Nexoraa.git sync:main
