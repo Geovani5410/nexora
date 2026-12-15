@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXORA - Modelo Arquitectónico 3D</title>
+  <link rel="icon" type="image/png" href="img/logo-sm.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background: #1a1822;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    /* Etiquetas estilo Badge/Pill idénticas a la imagen de referencia */
+    .nexora-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+      will-change: transform, left, top;
+    }
+    .nexora-badge:hover {
+      transform: translate(-50%, -54%) scale(1.07);
+      z-index: 50 !important;
+    }
+    .nexora-badge.active .badge-pill {
+      background: linear-gradient(180deg, #7d328a 0%, #4b1854 100%);
+      box-shadow: 0 0 0 3px #f3e5f5, 0 10px 24px rgba(91, 44, 111, 0.65);
+    }
+    .badge-icon-circle {
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, #6f2c7b 0%, #4e1a58 100%);
+      border: 2px solid #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      margin-bottom: -7px;
+      z-index: 2;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.32);
+    }
+    .badge-icon-circle svg {
+      width: 15px;
+      height: 15px;
+    }
+    .badge-pill {
+      background: linear-gradient(180deg, #642470 0%, #471550 100%);
+      border: 1.8px solid #ffffff;
+      border-radius: 9999px;
+      padding: 6px 13px 5px 13px;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.15;
+      text-align: center;
+      white-space: nowrap;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+      letter-spacing: -0.01em;
+    }
+
+    @media (max-width: 768px) {
+      .badge-icon-circle {
+        width: 24px;
+        height: 24px;
+        margin-bottom: -6px;
+      }
+      .badge-icon-circle svg {
+        width: 12px;
+        height: 12px;
+      }
+      .badge-pill {
+        font-size: 9.5px;
+        padding: 5px 9px 4px 9px;
+      }
+    }
+
+    /* Scrollbar discreta para panel móvil/lateral */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+
+  <!-- Import Map con CDN confiable (esm.sh / jsdelivr) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Contenedor WebGL -->
+  <div id="canvas-container"></div>
+
+  <!-- Capa de Etiquetas Flotantes Proyectadas 3D -> 2D -->
+  <div id="labels-layer"></div>
+
+  <!-- Pantalla de Carga Elegante -->
+  <div id="loader-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#1f1826] text-white transition-opacity duration-500">
+    <div class="w-16 h-16 rounded-2xl bg-white border-2 border-white/30 flex items-center justify-center shadow-2xl mb-4 animate-pulse p-2.5">
+      <img src="img/logo-sm.png" alt="NEXORA" class="w-full h-full object-contain">
+    </div>
+    <h1 class="text-xl font-extrabold tracking-wide">NEXORA 3D</h1>
+    <p class="text-xs text-purple-200/80 mt-1">Construyendo maqueta arquitectónica...</p>
+  </div>
+
+  <!-- Barra Superior Minimalista -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Identidad NEXORA -->
+    <div class="pointer-events-auto flex items-center gap-3 bg-white/90 backdrop-blur-md border border-purple-900/15 px-3.5 py-2 rounded-2xl shadow-lg">
+      <div class="w-9 h-9 rounded-xl bg-white ring-1 ring-purple-900/10 flex items-center justify-center shadow-sm shrink-0 overflow-hidden p-1">
+        <img src="img/logo-sm.png" alt="NEXORA" class="w-full h-full object-contain">
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-sm text-[#4A1954] tracking-tight">NEXORA</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-[#5B2C6F]">Maqueta 3D</span>
+        </div>
+        <p class="text-[11px] text-slate-600 font-medium leading-tight hidden sm:block">Bienestar Organizacional, Grandes Resultados</p>
+      </div>
+    </div>
+
+    <!-- Controles de Vista e Iluminación -->
+    <div class="pointer-events-auto flex items-center gap-1.5 bg-white/90 backdrop-blur-md border border-purple-900/15 p-1.5 rounded-2xl shadow-lg">
+      <button id="btn-reset" title="Encuadre Original" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#5B2C6F] text-white hover:bg-[#4A1954] transition shadow-sm">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+        </svg>
+        <span>Encuadre</span>
+      </button>
+
+      <button id="btn-top" title="Vista Superior (Planta)" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-purple-50 hover:text-[#5B2C6F] transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
+        </svg>
+        <span class="hidden sm:inline">Planta 2D/3D</span>
+      </button>
+
+      <button id="btn-labels" title="Mostrar u ocultar etiquetas" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-purple-50 hover:text-[#5B2C6F] transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>
+        </svg>
+        <span id="lbl-toggle-text" class="hidden sm:inline">Etiquetas: ON</span>
+      </button>
+
+      <button id="btn-lighting" title="Cambiar iluminación Día / Tarde" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition">
+        <svg id="icon-sun" class="w-3.5 h-3.5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+        <span id="light-toggle-text" class="hidden sm:inline">Día</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Tarjeta de Información del Área Seleccionada -->
+  <div id="info-card" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md bg-white/95 backdrop-blur-md border border-purple-900/20 rounded-2xl p-3.5 shadow-2xl transition-all duration-300 opacity-0 pointer-events-none translate-y-4">
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div id="info-icon" class="w-9 h-9 rounded-xl bg-[#5B2C6F] text-white flex items-center justify-center shrink-0"></div>
+        <div>
+          <span class="text-[10px] uppercase tracking-wider font-bold text-[#6C3483]">Área Inspeccionada</span>
+          <h3 id="info-title" class="text-sm font-extrabold text-slate-900 leading-tight">Recepción</h3>
+        </div>
+      </div>
+      <button id="btn-close-info" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <p id="info-desc" class="text-xs text-slate-600 mt-2 leading-relaxed"></p>
+  </div>
+
+  <!-- Selector Rápido Inferior de Departamentos (Tour) -->
+  <footer class="fixed bottom-3 left-3 right-3 z-30 flex justify-center pointer-events-none">
+    <div id="dept-bar" class="pointer-events-auto flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar bg-white/90 backdrop-blur-md border border-purple-900/15 px-2.5 py-1.5 rounded-2xl shadow-lg">
+      <!-- Se llena dinámicamente con botones de las 13 zonas -->
+    </div>
+  </footer>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. CONFIGURACIÓN DE DATOS, ICONOS Y ZONAS DE LA CLÍNICA NEXORA
+    // =========================================================================
+    const ICONS = {
+      health: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-2 11h-3v3h-4v-3H7v-4h3V7h4v3h3v4z"/></svg>`,
+      psych: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 3v18M6 6c0 4.5 2.5 7 6 7s6-2.5 6-7M9 21h6"/></svg>`,
+      ceo: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L15 8l6 .9-4.5 4.3 1.1 6.1L12 16.4l-5.6 2.9 1.1-6.1L3 8.9 9 8l3-6z"/></svg>`,
+      meeting: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`,
+      legal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 3v18M5 7h14M5 7l-2.5 6h5L5 7zm14 0l-2.5 6h5L19 7zM8 21h8"/></svg>`,
+      tech: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>`,
+      commercial: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg>`,
+      hr: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>`,
+      lounge: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 5H6a2 2 0 0 0-2 2v4a4 4 0 0 0 4 4h6a4 4 0 0 0 4-4V9h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm1 2h-1V6h1v1zM4 19h14v2H4z"/></svg>`,
+      restroom: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM6 8h3v6H8v6H7v-6H6V8zm10.5-2a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM15 8h3l1 6h-1.5v6h-2v-6H14l1-6z"/></svg>`,
+      reception: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/></svg>`,
+      admin: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 4.02 2 6.5v11C2 19.98 6.48 22 12 22s10-2.02 10-4.5v-11C22 4.02 17.52 2 12 2zm0 3c4.42 0 8 1.12 8 2.5S16.42 10 12 10 4 8.88 4 7.5 7.58 5 12 5zm0 14c-4.42 0-8-1.12-8-2.5v-2.78c1.81 1.07 4.74 1.78 8 1.78s6.19-.71 8-1.78v2.78c0 1.38-3.58 2.5-8 2.5z"/></svg>`,
+      garden: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z"/></svg>`
+    };
+
+    // Coordenadas exactas de cada una de las 13 áreas para las etiquetas y el enfoque de cámara
+    const ZONES = [
+      {
+        id: 'salud',
+        title: 'Departamento de salud',
+        short: 'Salud',
+        icon: 'health',
+        pos: new THREE.Vector3(-12.2, 2.3, -7.2),
+        camOffset: new THREE.Vector3(0, 8.5, 8.5),
+        desc: 'Consultorio de atención médica integral y salud ocupacional equipado con estación digital, sillas ergonómicas y muro institucional morado.'
+      },
+      {
+        id: 'psicologia',
+        title: 'Departamento de psicología',
+        short: 'Psicología',
+        icon: 'psych',
+        pos: new THREE.Vector3(-6.4, 2.3, -7.2),
+        camOffset: new THREE.Vector3(0, 8.5, 8.5),
+        desc: 'Espacio cálido y confidencial enfocado en el bienestar emocional, evaluación psicosocial y acompañamiento organizacional.'
+      },
+      {
+        id: 'ceo',
+        title: 'Dirección general (CEO)',
+        short: 'Dirección (CEO)',
+        icon: 'ceo',
+        pos: new THREE.Vector3(0.2, 2.5, -7.2),
+        camOffset: new THREE.Vector3(0, 9.5, 9.5),
+        desc: 'Oficina ejecutiva principal con revestimiento posterior en paneles de madera cálida, frente de cristal templado y escritorio directivo.'
+      },
+      {
+        id: 'juntas',
+        title: 'Sala de juntas',
+        short: 'Sala de juntas',
+        icon: 'meeting',
+        pos: new THREE.Vector3(6.8, 2.4, -7.2),
+        camOffset: new THREE.Vector3(0, 9.5, 9.5),
+        desc: 'Sala corporativa de sesiones estratégicas con mesa de conferencias para 8 ejecutivos, pantalla multimedia y cerramiento de cristal.'
+      },
+      {
+        id: 'legal',
+        title: 'Área legal',
+        short: 'Área legal',
+        icon: 'legal',
+        pos: new THREE.Vector3(12.6, 2.3, -7.2),
+        camOffset: new THREE.Vector3(0, 8.5, 8.5),
+        desc: 'Departamento jurídico encargado del cumplimiento normativo, contratos corporativos y asesoría legal integral.'
+      },
+      {
+        id: 'tecnica',
+        title: 'Área técnica y operativa',
+        short: 'Técnica',
+        icon: 'tech',
+        pos: new THREE.Vector3(-12.2, 2.3, -1.6),
+        camOffset: new THREE.Vector3(0, 8.5, 8.5),
+        desc: 'Centro de coordinación técnica, soporte operativo e infraestructura tecnológica de NEXORA.'
+      },
+      {
+        id: 'comercial',
+        title: 'Área comercial y de consultoría externa',
+        short: 'Comercial',
+        icon: 'commercial',
+        pos: new THREE.Vector3(-6.4, 2.3, -1.6),
+        camOffset: new THREE.Vector3(0, 8.5, 8.5),
+        desc: 'Equipo de vinculación empresarial, desarrollo de negocios y atención a clientes corporativos externos.'
+      },
+      {
+        id: 'talento',
+        title: 'Talento humano',
+        short: 'Talento humano',
+        icon: 'hr',
+        pos: new THREE.Vector3(12.6, 2.3, -1.6),
+        camOffset: new THREE.Vector3(0, 8.5, 8.5),
+        desc: 'Gestión del capital humano, clima laboral, reclutamiento y programas de desarrollo organizacional.'
+      },
+      {
+        id: 'descanso',
+        title: 'Área de descanso',
+        short: 'Descanso',
+        icon: 'lounge',
+        pos: new THREE.Vector3(-12.2, 2.2, 4.0),
+        camOffset: new THREE.Vector3(0, 8.5, 8.5),
+        desc: 'Sala lounge de relajación para colaboradores con sofá de 3 plazas, mesa auxiliar e iluminación ambiental suave.'
+      },
+      {
+        id: 'banos',
+        title: 'Servicios (baños)',
+        short: 'Servicios',
+        icon: 'restroom',
+        pos: new THREE.Vector3(-6.4, 2.2, 4.0),
+        camOffset: new THREE.Vector3(0, 8.5, 8.5),
+        desc: 'Módulo sanitario dividido en dos secciones independientes con acabados cerámicos claros y señalización institucional.'
+      },
+      {
+        id: 'recepcion',
+        title: 'Recepción',
+        short: 'Recepción',
+        icon: 'reception',
+        pos: new THREE.Vector3(3.2, 2.5, 2.8),
+        camOffset: new THREE.Vector3(0, 11.5, 11.5),
+        desc: 'Lobby principal con muro emblemático NEXORA, mostrador curvo blanco y madera, sala de espera con sillones y acceso acristalado.'
+      },
+      {
+        id: 'admin',
+        title: 'Administrativa y contable',
+        short: 'Administrativa',
+        icon: 'admin',
+        pos: new THREE.Vector3(12.6, 2.3, 4.0),
+        camOffset: new THREE.Vector3(0, 8.5, 8.5),
+        desc: 'Gestión financiera, contabilidad general y control administrativo del centro organizacional.'
+      },
+      {
+        id: 'verde',
+        title: 'Área verde',
+        short: 'Área verde',
+        icon: 'garden',
+        pos: new THREE.Vector3(-9.5, 1.8, 10.2),
+        camOffset: new THREE.Vector3(0, 10.5, 10.5),
+        desc: 'Jardín exterior frontal con césped natural, árboles frondosos, bancas de madera y mesa con sombrilla para convivencia al aire libre.'
+      }
+    ];
+
+    // =========================================================================
+    // 2. INICIALIZACIÓN DE ESCENA, CÁMARA, RENDERER Y CONTROLES
+    // =========================================================================
+    // Fondo de cielo degradado (en vez de un color plano) para dar más ambiente
+    function createSkyGradientTexture(topHex, bottomHex) {
+      const c = document.createElement('canvas');
+      c.width = 2; c.height = 256;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, topHex);
+      grad.addColorStop(0.6, bottomHex);
+      grad.addColorStop(1, bottomHex);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 2, 256);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = createSkyGradientTexture('#6a5aa0', '#282433');
+    scene.fog = new THREE.FogExp2(0x282433, 0.0085);
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 200);
+    const DEFAULT_CAM_POS = new THREE.Vector3(0, 29.5, 31.5);
+    const DEFAULT_TARGET = new THREE.Vector3(0, 0.5, 0.5);
+    camera.position.copy(DEFAULT_CAM_POS);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(DEFAULT_TARGET);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.maxPolarAngle = Math.PI * 0.46; // Evita bajar por debajo del suelo
+    controls.minDistance = 8;
+    controls.maxDistance = 68;
+    controls.panSpeed = 0.85;
+
+    // =========================================================================
+    // 3. ILUMINACIÓN REALISTA (DÍA / TARDE CÁLIDA)
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0xfffdf8, 0xd8c8e0, 0.85);
+    hemiLight.position.set(0, 30, 0);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.55);
+    sunLight.position.set(18, 32, 22);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 85;
+    const d = 24;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // Luz de relleno suave desde el lado opuesto para evitar sombras demasiado duras en interiores
+    const fillLight = new THREE.DirectionalLight(0xe6d9ff, 0.45);
+    fillLight.position.set(-20, 18, -14);
+    scene.add(fillLight);
+
+    // =========================================================================
+    // 4. GENERADORES DE TEXTURAS PROCEDURALES EN CANVAS (SIN URLs EXTERNAS)
+    // =========================================================================
+    function createWoodFloorTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#dfc3a0';
+      ctx.fillRect(0, 0, 512, 512);
+      const planks = 8;
+      const pw = 512 / planks;
+      for (let i = 0; i < planks; i++) {
+        const shade = (i % 2 === 0 ? 6 : -5) + (Math.random() * 8 - 4);
+        ctx.fillStyle = `rgb(${222 + shade}, ${193 + shade}, ${156 + shade})`;
+        ctx.fillRect(i * pw, 0, pw - 1.5, 512);
+        // Vetas sutiles
+        ctx.strokeStyle = 'rgba(155, 118, 78, 0.14)';
+        ctx.lineWidth = 1;
+        for (let v = 0; v < 6; v++) {
+          ctx.beginPath();
+          const vx = i * pw + Math.random() * pw;
+          ctx.moveTo(vx, 0);
+          ctx.lineTo(vx + (Math.random() * 6 - 3), 512);
+          ctx.stroke();
+        }
+        // Juntas horizontales
+        ctx.fillStyle = 'rgba(130, 95, 60, 0.25)';
+        const jy = ((i * 137) % 420) + 40;
+        ctx.fillRect(i * pw, jy, pw, 1.5);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 5);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createTileFloorTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#efe8de';
+      ctx.fillRect(0, 0, 512, 512);
+      const step = 128;
+      ctx.strokeStyle = '#d6ccc0';
+      ctx.lineWidth = 2;
+      for (let x = 0; x <= 512; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+      }
+      for (let y = 0; y <= 512; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 4);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createGrassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#588c32';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 6500; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const g = 115 + Math.floor(Math.random() * 55);
+        ctx.fillStyle = `rgb(${68 + Math.floor(Math.random() * 35)}, ${g}, ${35 + Math.floor(Math.random() * 25)})`;
+        ctx.fillRect(x, y, 2.5, 4);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 3);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createFacadePanelTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f7f5f0';
+      ctx.fillRect(0, 0, 512, 256);
+      // Líneas de paneles verticales sutiles
+      ctx.strokeStyle = 'rgba(120,100,140,0.16)';
+      ctx.lineWidth = 2;
+      const cols = 10;
+      for (let i = 1; i < cols; i++) {
+        const x = (512 / cols) * i;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+      }
+      // Franja de zócalo inferior
+      ctx.fillStyle = 'rgba(91,44,111,0.1)';
+      ctx.fillRect(0, 214, 512, 8);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 1);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createNexoraLogoWallTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Fondo blanco marfil con marco dorado/madera sutil
+      ctx.fillStyle = '#f8f6f2';
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Marco interior fino dorado cálido
+      ctx.strokeStyle = '#d4b483';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(26, 22, 972, 468);
+
+      // Ícono estilizado de árbol/cerebro en morado y verde
+      const cx = 512, cy = 155;
+      // Tronco morado
+      ctx.strokeStyle = '#5B2C6F';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 58);
+      ctx.lineTo(cx, cy - 12);
+      ctx.moveTo(cx, cy + 22);
+      ctx.lineTo(cx - 24, cy - 2);
+      ctx.moveTo(cx, cy + 12);
+      ctx.lineTo(cx + 24, cy - 8);
+      ctx.stroke();
+
+      // Lóbulo izquierdo (morado)
+      ctx.strokeStyle = '#5B2C6F';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(cx - 22, cy - 18, 26, Math.PI * 0.55, Math.PI * 1.65);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx - 32, cy + 10, 22, Math.PI * 0.45, Math.PI * 1.45);
+      ctx.stroke();
+
+      // Lóbulo derecho (verde bienestar)
+      ctx.strokeStyle = '#4e9a3e';
+      ctx.beginPath();
+      ctx.arc(cx + 22, cy - 18, 26, -Math.PI * 0.65, Math.PI * 0.45);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + 32, cy + 10, 22, -Math.PI * 0.45, Math.PI * 0.55);
+      ctx.stroke();
+
+      // Texto principal NEXORA
+      ctx.fillStyle = '#4A1954';
+      ctx.font = '800 84px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('NEXORA', 512, 305);
+
+      // Subtítulo
+      ctx.fillStyle = '#5B2C6F';
+      ctx.font = '700 26px Inter, sans-serif';
+      ctx.fillText('BIENESTAR ORGANIZACIONAL,', 512, 355);
+      ctx.fillText('GRANDES RESULTADOS', 512, 390);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createAccessibleParkingTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1565c0';
+      ctx.fillRect(0, 0, 256, 512);
+
+      // Símbolo internacional de accesibilidad en blanco
+      ctx.strokeStyle = '#ffffff';
+      ctx.fillStyle = '#ffffff';
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Cabeza
+      ctx.beginPath();
+      ctx.arc(132, 185, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Espalda y asiento
+      ctx.beginPath();
+      ctx.moveTo(128, 212);
+      ctx.lineTo(128, 275);
+      ctx.lineTo(175, 275);
+      ctx.lineTo(192, 325);
+      ctx.stroke();
+
+      // Rueda
+      ctx.beginPath();
+      ctx.arc(118, 290, 42, Math.PI * 0.25, Math.PI * 1.65);
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createRestroomFloorSignTexture(isFemale) {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.fillStyle = '#5B2C6F';
+      // Cabeza
+      ctx.beginPath();
+      ctx.arc(64, 28, 11, 0, Math.PI * 2);
+      ctx.fill();
+      if (isFemale) {
+        // Vestido
+        ctx.beginPath();
+        ctx.moveTo(64, 44);
+        ctx.lineTo(44, 86);
+        ctx.lineTo(84, 86);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(54, 86, 7, 26);
+        ctx.fillRect(67, 86, 7, 26);
+      } else {
+        ctx.fillRect(49, 44, 30, 42);
+        ctx.fillRect(52, 86, 9, 26);
+        ctx.fillRect(67, 86, 9, 26);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createScreenArtworkTexture(variant = 0) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 160;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = variant === 0 ? '#ede7f6' : '#f3e5f5';
+      ctx.fillRect(0, 0, 256, 160);
+      ctx.fillStyle = '#5B2C6F';
+      ctx.fillRect(22, 25, 90, 14);
+      ctx.fillStyle = '#8e44ad';
+      ctx.fillRect(22, 50, 140, 10);
+      ctx.fillStyle = '#4e9a3e';
+      ctx.beginPath();
+      ctx.arc(195, 85, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(195, 85, 18, 0, Math.PI * 2);
+      ctx.fill();
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // =========================================================================
+    // 5. MATERIALES PBR INSTITUCIONALES NEXORA
+    // =========================================================================
+    const MAT = {
+      wallWhite: new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.65, metalness: 0.02 }),
+      facadePanel: new THREE.MeshStandardMaterial({ map: createFacadePanelTexture(), roughness: 0.55, metalness: 0.03 }),
+      wallTopTrim: new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 0.5 }),
+      purpleAccent: new THREE.MeshStandardMaterial({ color: 0x5B2C6F, roughness: 0.45, metalness: 0.05 }),
+      purpleBright: new THREE.MeshStandardMaterial({ color: 0x6C3483, roughness: 0.4, metalness: 0.08 }),
+      woodFloor: new THREE.MeshStandardMaterial({ map: createWoodFloorTexture(), roughness: 0.42, metalness: 0.05 }),
+      tileFloor: new THREE.MeshStandardMaterial({ map: createTileFloorTexture(), roughness: 0.35, metalness: 0.06 }),
+      deskWood: new THREE.MeshStandardMaterial({ color: 0xd9a86c, roughness: 0.45, metalness: 0.04 }),
+      ceoWoodPanel: new THREE.MeshStandardMaterial({ color: 0xc28b4e, roughness: 0.48, metalness: 0.05 }),
+      darkMetal: new THREE.MeshStandardMaterial({ color: 0x26262c, roughness: 0.35, metalness: 0.6 }),
+      chairBlack: new THREE.MeshStandardMaterial({ color: 0x222226, roughness: 0.55, metalness: 0.1 }),
+      sofaGrey: new THREE.MeshStandardMaterial({ color: 0x8b8d94, roughness: 0.85, metalness: 0.0 }),
+      glass: new THREE.MeshPhysicalMaterial({
+        color: 0xdff5f2,
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.1,
+        metalness: 0.1,
+        transmission: 0.45
+      }),
+      grass: new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.9 }),
+      foliageDark: new THREE.MeshStandardMaterial({ color: 0x3b6e22, roughness: 0.8 }),
+      foliageLight: new THREE.MeshStandardMaterial({ color: 0x5d9c31, roughness: 0.75 }),
+      trunk: new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.9 }),
+      potWhite: new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.5 }),
+      asphalt: new THREE.MeshStandardMaterial({ color: 0x3b3e45, roughness: 0.85 }),
+      pavement: new THREE.MeshStandardMaterial({ color: 0xd8d5d0, roughness: 0.78 }),
+      yellowLine: new THREE.MeshStandardMaterial({ color: 0xf1c40f, roughness: 0.5 }),
+      accessibleBlue: new THREE.MeshStandardMaterial({ map: createAccessibleParkingTexture(), roughness: 0.6 }),
+      carSilver: new THREE.MeshStandardMaterial({ color: 0xbac2cc, roughness: 0.22, metalness: 0.75 }),
+      carGlass: new THREE.MeshStandardMaterial({ color: 0x1d2633, roughness: 0.15, metalness: 0.8 })
+    };
+
+    // =========================================================================
+    // 6. HELPERS DE CONSTRUCCIÓN ARQUITECTÓNICA Y MOBILIARIO
+    // =========================================================================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const WALL_H = 2.65;
+    const WALL_T = 0.26;
+
+    function addBox(w, h, d, mat, x, y, z, parent = worldGroup, castShadow = true, receiveShadow = true) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = receiveShadow;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    // Muro arquitectónico con borde superior limpio (efecto cutaway)
+    function createWall(x1, z1, x2, z2, height = WALL_H, thickness = WALL_T, mat = MAT.wallWhite) {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const angle = Math.atan2(dz, dx);
+      const cx = (x1 + x2) / 2;
+      const cz = (z1 + z2) / 2;
+
+      const group = new THREE.Group();
+      group.position.set(cx, 0, cz);
+      group.rotation.y = -angle;
+
+      const wall = addBox(len, height, thickness, mat, 0, height / 2, 0, group);
+      // Remate superior del corte arquitectónico
+      addBox(len + 0.02, 0.06, thickness + 0.02, MAT.wallTopTrim, 0, height + 0.03, 0, group, false, true);
+
+      worldGroup.add(group);
+      return wall;
+    }
+
+    // Panel de acento morado pegado a una pared interior
+    function addPurpleAccentWall(x, z, w, d, h = WALL_H - 0.05) {
+      addBox(w, h, d, MAT.purpleAccent, x, h / 2, z);
+    }
+
+    // Pared de cristal templado con marcos negros minimalistas
+    function createGlassPartition(x1, z1, x2, z2, height = 1.65) {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const angle = Math.atan2(dz, dx);
+      const cx = (x1 + x2) / 2;
+      const cz = (z1 + z2) / 2;
+
+      const g = new THREE.Group();
+      g.position.set(cx, 0, cz);
+      g.rotation.y = -angle;
+
+      // Vidrio
+      addBox(len, height, 0.06, MAT.glass, 0, height / 2, 0, g, false, false);
+      // Zócalo y pasamanos negro
+      addBox(len, 0.08, 0.09, MAT.darkMetal, 0, 0.04, 0, g);
+      addBox(len, 0.05, 0.08, MAT.darkMetal, 0, height, 0, g);
+      // Postes verticales
+      const posts = Math.max(2, Math.round(len / 1.8) + 1);
+      for (let i = 0; i < posts; i++) {
+        const px = -len / 2 + (len / (posts - 1)) * i;
+        addBox(0.06, height, 0.08, MAT.darkMetal, px, height / 2, 0, g);
+      }
+      worldGroup.add(g);
+    }
+
+    // Planta ornamental en maceta blanca
+    function createPottedPlant(x, z, scale = 1) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.scale.setScalar(scale);
+
+      const potGeo = new THREE.CylinderGeometry(0.24, 0.18, 0.42, 14);
+      const pot = new THREE.Mesh(potGeo, MAT.potWhite);
+      pot.position.y = 0.21;
+      pot.castShadow = true;
+      pot.receiveShadow = true;
+      g.add(pot);
+
+      // Hojas frondosas estilizadas
+      for (let i = 0; i < 9; i++) {
+        const angle = (i / 9) * Math.PI * 2;
+        const leafGeo = new THREE.ConeGeometry(0.14, 0.65, 6);
+        const leaf = new THREE.Mesh(leafGeo, i % 2 === 0 ? MAT.foliageLight : MAT.foliageDark);
+        leaf.position.set(Math.cos(angle) * 0.12, 0.65 + (i % 3) * 0.08, Math.sin(angle) * 0.12);
+        leaf.rotation.z = Math.cos(angle) * 0.35;
+        leaf.rotation.x = Math.sin(angle) * 0.35;
+        leaf.castShadow = true;
+        g.add(leaf);
+      }
+      worldGroup.add(g);
+    }
+
+    // Silla ejecutiva de oficina
+    function createOfficeChair(x, z, rotY = 0) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.rotation.y = rotY;
+
+      // Base estrella y pistón
+      addBox(0.45, 0.04, 0.06, MAT.darkMetal, 0, 0.04, 0, g);
+      addBox(0.06, 0.04, 0.45, MAT.darkMetal, 0, 0.04, 0, g);
+      addBox(0.06, 0.38, 0.06, MAT.darkMetal, 0, 0.22, 0, g);
+      // Asiento
+      addBox(0.46, 0.08, 0.44, MAT.chairBlack, 0, 0.44, 0, g);
+      // Respaldo
+      addBox(0.44, 0.52, 0.07, MAT.chairBlack, 0, 0.72, -0.19, g);
+      // Descansabrazos
+      addBox(0.05, 0.2, 0.32, MAT.darkMetal, -0.23, 0.56, 0, g);
+      addBox(0.05, 0.2, 0.32, MAT.darkMetal, 0.23, 0.56, 0, g);
+
+      worldGroup.add(g);
+    }
+
+    // Escritorio completo con laptop/monitor, silla principal y sillas de visita
+    function createWorkstation(x, z, rotY = 0, deskW = 1.9, deskD = 0.85, visitorChairs = 2) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.rotation.y = rotY;
+
+      // Cubierta de madera
+      addBox(deskW, 0.07, deskD, MAT.deskWood, 0, 0.74, 0, g);
+      // Patas metálicas
+      addBox(0.07, 0.72, deskD - 0.1, MAT.darkMetal, -deskW / 2 + 0.12, 0.36, 0, g);
+      addBox(0.07, 0.72, deskD - 0.1, MAT.darkMetal, deskW / 2 - 0.12, 0.36, 0, g);
+      // Faldón frontal blanco
+      addBox(deskW - 0.3, 0.42, 0.04, MAT.wallWhite, 0, 0.5, deskD / 2 - 0.08, g);
+
+      // Monitor / Laptop sobre escritorio
+      addBox(0.55, 0.34, 0.03, MAT.darkMetal, -0.2, 0.96, -0.05, g);
+      addBox(0.08, 0.14, 0.08, MAT.darkMetal, -0.2, 0.8, -0.05, g);
+      // Documentos blancos
+      addBox(0.28, 0.015, 0.2, MAT.wallWhite, 0.35, 0.78, 0.1, g);
+
+      worldGroup.add(g);
+
+      // Convertir coordenadas locales de sillas a globales
+      const sin = Math.sin(rotY);
+      const cos = Math.cos(rotY);
+      const toGlobal = (lx, lz) => ({
+        gx: x + lx * cos + lz * sin,
+        gz: z - lx * sin + lz * cos
+      });
+
+      // Silla ejecutiva detrás del escritorio
+      const mainC = toGlobal(0, -0.62);
+      createOfficeChair(mainC.gx, mainC.gz, rotY);
+
+      // Sillas de visita al frente
+      if (visitorChairs >= 1) {
+        const v1 = toGlobal(visitorChairs === 1 ? 0 : -0.45, 0.65);
+        createOfficeChair(v1.gx, v1.gz, rotY + Math.PI);
+      }
+      if (visitorChairs >= 2) {
+        const v2 = toGlobal(0.45, 0.65);
+        createOfficeChair(v2.gx, v2.gz, rotY + Math.PI);
+      }
+    }
+
+    // Cuadro decorativo en pared
+    function createWallFrame(x, y, z, rotY = 0, w = 1.1, h = 0.72, variant = 0) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY;
+      addBox(w + 0.08, h + 0.08, 0.04, MAT.darkMetal, 0, 0, 0, g, false, false);
+      const artMat = new THREE.MeshStandardMaterial({ map: createScreenArtworkTexture(variant), roughness: 0.3 });
+      addBox(w, h, 0.05, artMat, 0, 0, 0.01, g, false, false);
+      worldGroup.add(g);
+    }
+
+    // Árbol exterior frondoso estilizado
+    function createOutdoorTree(x, z, scale = 1) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.scale.setScalar(scale);
+
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.8, 10), MAT.trunk);
+      trunk.position.y = 0.9;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const crowns = [
+        { p: [0, 2.5, 0], r: 1.25, m: MAT.foliageDark },
+        { p: [-0.65, 2.2, 0.45], r: 0.9, m: MAT.foliageLight },
+        { p: [0.65, 2.3, -0.35], r: 0.95, m: MAT.foliageLight },
+        { p: [0.1, 3.15, 0.15], r: 0.85, m: MAT.foliageLight }
+      ];
+      crowns.forEach(c => {
+        const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(c.r, 1), c.m);
+        mesh.position.set(...c.p);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        g.add(mesh);
+      });
+
+      worldGroup.add(g);
+    }
+
+    // Poste de luz exterior: encendido con glow cálido en modo "Tarde"
+    const streetLights = [];
+    function createStreetLamp(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 10), MAT.darkMetal);
+      pole.position.y = 1.3;
+      pole.castShadow = true;
+      g.add(pole);
+      const headMat = new THREE.MeshStandardMaterial({ color: 0xfff1cf, emissive: 0x000000, emissiveIntensity: 0, roughness: 0.3 });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), headMat);
+      head.position.y = 2.7;
+      g.add(head);
+      const bulbLight = new THREE.PointLight(0xffd9a0, 0, 6, 2);
+      bulbLight.position.y = 2.68;
+      g.add(bulbLight);
+      worldGroup.add(g);
+      streetLights.push({ head, light: bulbLight });
+    }
+
+    // =========================================================================
+    // 7. CONSTRUCCIÓN DE LA PLANTA ARQUITECTÓNICA DE NEXORA
+    // =========================================================================
+    function buildClinic() {
+      // Base / Terreno circundante general
+      addBox(56, 0.4, 44, new THREE.MeshStandardMaterial({ color: 0x32303d, roughness: 0.9 }), 0, -0.22, 0, worldGroup, false, true);
+
+      // Losa principal del edificio (Blanco marfil exterior)
+      // Ala Izquierda: X de -15.2 a -3.6, Z de -9.8 a 6.6
+      addBox(11.6, 0.25, 16.4, MAT.wallWhite, -9.4, 0.1, -1.6);
+      // Zona Central: X de -3.6 a 9.8, Z de -9.8 a 6.6
+      addBox(13.4, 0.25, 16.4, MAT.wallWhite, 3.1, 0.1, -1.6);
+      // Ala Derecha: X de 9.8 a 15.4, Z de -9.8 a 6.6
+      addBox(5.6, 0.25, 16.4, MAT.wallWhite, 12.6, 0.1, -1.6);
+
+      // Pisos interiores diferenciados (Madera cálida en oficinas, porcelanato claro en recepción y baños)
+      // Ala Izquierda (5 oficinas con madera + 1 baño con porcelanato)
+      addBox(11.2, 0.04, 10.6, MAT.woodFloor, -9.4, 0.24, -4.3, worldGroup, false, true); // 4 oficinas sup/med
+      addBox(5.5, 0.04, 5.2, MAT.woodFloor, -12.25, 0.24, 3.8, worldGroup, false, true);  // Área descanso
+      addBox(5.5, 0.04, 5.2, MAT.tileFloor, -6.55, 0.24, 3.8, worldGroup, false, true);   // Baños
+
+      // Zona Central: CEO y Sala de Juntas en madera, Recepción en porcelanato claro
+      addBox(13.0, 0.04, 5.2, MAT.woodFloor, 3.1, 0.24, -7.0, worldGroup, false, true);
+      addBox(13.0, 0.04, 10.8, MAT.tileFloor, 3.1, 0.24, 1.0, worldGroup, false, true);
+
+      // Ala Derecha: 3 oficinas con piso de madera cálida
+      addBox(5.2, 0.04, 15.8, MAT.woodFloor, 12.6, 0.24, -1.7, worldGroup, false, true);
+
+      // -----------------------------------------------------------------------
+      // MUROS PERIMETRALES E INTERIORES (CUTAWAY)
+      // -----------------------------------------------------------------------
+      // Muro trasero continuo (Z = -9.7) — fachada con paneles sutiles
+      createWall(-15.1, -9.7, 15.3, -9.7, WALL_H, WALL_T, MAT.facadePanel);
+
+      // Muro exterior izquierdo (X = -15.1) y derecho (X = 15.3) — misma fachada
+      createWall(-15.1, -9.7, -15.1, 6.5, WALL_H, WALL_T, MAT.facadePanel);
+      createWall(15.3, -9.7, 15.3, 6.5, WALL_H, WALL_T, MAT.facadePanel);
+
+      // Divisiones Ala Izquierda (2 columnas x 3 filas)
+      createWall(-9.4, -9.7, -9.4, 6.5);   // Columna central ala izq
+      createWall(-3.7, -9.7, -3.7, 6.5);   // Muro divisor con zona central
+      createWall(-15.1, -4.3, -3.7, -4.3); // División fila 1 / fila 2
+      createWall(-15.1, 1.1, -3.7, 1.1);   // División fila 2 / fila 3
+      createWall(-15.1, 6.5, -3.7, 6.5);   // Fachada frontal ala izq
+
+      // Acentos morados en muros laterales de cada cubículo izquierdo
+      addPurpleAccentWall(-14.94, -7.0, 0.08, 5.0);
+      addPurpleAccentWall(-9.24, -7.0, 0.08, 5.0);
+      addPurpleAccentWall(-14.94, -1.6, 0.08, 5.0);
+      addPurpleAccentWall(-9.24, -1.6, 0.08, 5.0);
+      addPurpleAccentWall(-14.94, 3.8, 0.08, 5.0);
+
+      // Divisiones Zona Central Superior (CEO y Sala de Juntas)
+      createWall(3.6, -9.7, 3.6, -4.3);    // Divisor entre CEO y Sala de Juntas
+      createWall(9.9, -9.7, 9.9, 6.5);     // Divisor con Ala Derecha
+      addPurpleAccentWall(-3.54, -7.0, 0.08, 5.0);
+      // Frentes de cristal templado para CEO y Sala de Juntas
+      createGlassPartition(-3.5, -4.3, 3.4, -4.3, 1.65);
+      createGlassPartition(3.8, -4.3, 9.7, -4.3, 1.65);
+
+      // Divisiones Ala Derecha (3 oficinas apiladas)
+      createWall(9.9, -4.3, 15.3, -4.3);
+      createWall(9.9, 1.1, 15.3, 1.1);
+      createWall(9.9, 6.5, 15.3, 6.5);
+      addPurpleAccentWall(15.14, -7.0, 0.08, 5.0);
+      addPurpleAccentWall(15.14, -1.6, 0.08, 5.0);
+      addPurpleAccentWall(15.14, 3.8, 0.08, 5.0);
+
+      // -----------------------------------------------------------------------
+      // MOBILIARIO POR DEPARTAMENTO
+      // -----------------------------------------------------------------------
+      // 1. Departamento de Salud (Sup-Izq)
+      createWorkstation(-12.2, -7.3, 0, 1.9, 0.85, 2);
+      createPottedPlant(-14.3, -8.9, 1.05);
+      createPottedPlant(-10.1, -8.9, 0.95);
+      createWallFrame(-12.2, 1.65, -9.54, 0, 1.15, 0.72, 0);
+
+      // 2. Departamento de Psicología (Sup-Centro-Izq)
+      createWorkstation(-6.5, -7.3, 0, 1.85, 0.85, 2);
+      createPottedPlant(-8.6, -8.9, 1.0);
+      createPottedPlant(-4.4, -8.9, 0.95);
+      createWallFrame(-6.5, 1.65, -9.54, 0, 1.15, 0.72, 1);
+
+      // 3. Dirección General (CEO) - Pared trasera de madera cálida y escritorio amplio
+      addBox(7.0, WALL_H - 0.05, 0.14, MAT.ceoWoodPanel, -0.05, WALL_H / 2, -9.5, worldGroup);
+      createWorkstation(0.0, -7.2, 0, 2.5, 1.0, 2);
+      createPottedPlant(-2.9, -8.9, 1.2);
+      createPottedPlant(2.9, -8.9, 1.15);
+
+      // 4. Sala de Juntas - Mesa larga y 8 sillas ejecutivas
+      addBox(3.4, 0.08, 1.35, MAT.deskWood, 6.75, 0.74, -6.9, worldGroup);
+      addBox(0.12, 0.72, 1.0, MAT.darkMetal, 5.3, 0.36, -6.9, worldGroup);
+      addBox(0.12, 0.72, 1.0, MAT.darkMetal, 8.2, 0.36, -6.9, worldGroup);
+      for (let i = 0; i < 3; i++) {
+        const cx = 5.75 + i * 1.0;
+        createOfficeChair(cx, -7.85, 0);
+        createOfficeChair(cx, -5.95, Math.PI);
+      }
+      createOfficeChair(4.75, -6.9, Math.PI / 2);
+      createOfficeChair(8.75, -6.9, -Math.PI / 2);
+      createWallFrame(6.75, 1.65, -9.54, 0, 1.6, 0.9, 0);
+      createPottedPlant(4.3, -8.9, 1.05);
+      createPottedPlant(9.2, -8.9, 1.05);
+
+      // 5. Área Legal (Sup-Der)
+      createWorkstation(12.6, -7.3, 0, 1.85, 0.85, 2);
+      createPottedPlant(10.6, -8.9, 1.0);
+      createPottedPlant(14.6, -8.9, 1.0);
+      createWallFrame(12.6, 1.65, -9.54, 0, 1.15, 0.72, 1);
+
+      // 6. Área Técnica y Operativa (Med-Izq)
+      createWorkstation(-12.2, -1.9, 0, 1.9, 0.85, 2);
+      createPottedPlant(-14.3, -3.5, 1.0);
+      createPottedPlant(-10.1, -3.5, 0.95);
+
+      // 7. Área Comercial y Consultoría Externa (Med-Centro-Izq)
+      createWorkstation(-6.5, -1.9, 0, 1.85, 0.85, 2);
+      createPottedPlant(-8.6, -3.5, 1.0);
+      createPottedPlant(-4.4, -3.5, 0.95);
+
+      // 8. Talento Humano (Med-Der)
+      createWorkstation(12.6, -1.9, 0, 1.85, 0.85, 2);
+      createPottedPlant(10.6, -3.5, 1.0);
+      createPottedPlant(14.6, -3.5, 0.95);
+
+      // 9. Área de Descanso (Inf-Izq) - Sofá gris 3 plazas y mesa de centro
+      const sofaX = -12.3, sofaZ = 2.6;
+      addBox(2.2, 0.34, 0.85, MAT.sofaGrey, sofaX, 0.32, sofaZ);       // Base sofá
+      addBox(2.2, 0.55, 0.22, MAT.sofaGrey, sofaX, 0.65, sofaZ - 0.32); // Respaldo
+      addBox(0.22, 0.45, 0.85, MAT.sofaGrey, sofaX - 1.0, 0.52, sofaZ); // Brazo izq
+      addBox(0.22, 0.45, 0.85, MAT.sofaGrey, sofaX + 1.0, 0.52, sofaZ); // Brazo der
+      // Mesa de centro
+      addBox(1.1, 0.05, 0.55, MAT.deskWood, sofaX, 0.38, sofaZ + 1.05);
+      addBox(0.95, 0.34, 0.42, MAT.darkMetal, sofaX, 0.18, sofaZ + 1.05);
+      createPottedPlant(-10.2, 2.2, 1.15);
+      createPottedPlant(-14.3, 5.6, 0.9);
+      createPottedPlant(-10.2, 5.6, 0.9);
+      createWallFrame(-12.3, 1.65, 1.26, 0, 1.15, 0.7, 0);
+
+      // 10. Servicios (Baños) (Inf-Centro-Izq)
+      createWall(-6.55, 1.1, -6.55, 4.3, WALL_H - 0.2, 0.18); // Muro divisorio central baños
+      // Señalización en piso (Mujeres / Hombres)
+      const signF = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.85, 0.85),
+        new THREE.MeshBasicMaterial({ map: createRestroomFloorSignTexture(true), transparent: true })
+      );
+      signF.rotation.x = -Math.PI / 2;
+      signF.position.set(-7.95, 0.27, 4.5);
+      worldGroup.add(signF);
+
+      const signM = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.85, 0.85),
+        new THREE.MeshBasicMaterial({ map: createRestroomFloorSignTexture(false), transparent: true })
+      );
+      signM.rotation.x = -Math.PI / 2;
+      signM.position.set(-5.15, 0.27, 4.5);
+      worldGroup.add(signM);
+      createPottedPlant(-8.7, 5.7, 0.85);
+      createPottedPlant(-4.4, 5.7, 0.85);
+
+      // 11. Administrativa y Contable (Inf-Der)
+      createWorkstation(12.6, 3.6, 0, 1.9, 0.85, 2);
+      createPottedPlant(10.6, 2.0, 1.0);
+      createPottedPlant(14.6, 5.6, 0.95);
+
+      // -----------------------------------------------------------------------
+      // 12. RECEPCIÓN Y LOBBY PRINCIPAL NEXORA (CENTRO)
+      // -----------------------------------------------------------------------
+      const recX = 3.1, recWallZ = -1.7;
+      // Muro emblemático posterior con textura NEXORA
+      const logoMat = new THREE.MeshStandardMaterial({ map: createNexoraLogoWallTexture(), roughness: 0.45 });
+      const logoWall = addBox(6.2, 2.75, 0.35, MAT.wallWhite, recX, 1.38, recWallZ);
+      const logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 2.55), logoMat);
+      logoPlane.position.set(recX, 1.4, recWallZ + 0.19);
+      worldGroup.add(logoPlane);
+
+      // Columnas laterales moradas del muro NEXORA
+      addBox(0.35, 2.8, 0.55, MAT.purpleAccent, recX - 3.25, 1.4, recWallZ + 0.05);
+      addBox(0.35, 2.8, 0.55, MAT.purpleAccent, recX + 3.25, 1.4, recWallZ + 0.05);
+
+      // Plantas altas flanqueando el muro NEXORA
+      createPottedPlant(recX - 2.45, recWallZ + 0.65, 1.35);
+      createPottedPlant(recX + 2.45, recWallZ + 0.65, 1.35);
+
+      // Mostrador curvo de recepción (blanco con cubierta superior de madera)
+      const counterGroup = new THREE.Group();
+      counterGroup.position.set(recX, 0, 0.65);
+      const arcGeo = new THREE.CylinderGeometry(2.15, 2.15, 1.02, 28, 1, false, -Math.PI * 0.35, Math.PI * 0.7);
+      const counterBody = new THREE.Mesh(arcGeo, MAT.wallWhite);
+      counterBody.position.set(0, 0.52, -0.85);
+      counterBody.castShadow = true;
+      counterBody.receiveShadow = true;
+      counterGroup.add(counterBody);
+
+      const topArcGeo = new THREE.CylinderGeometry(2.22, 2.22, 0.07, 28, 1, false, -Math.PI * 0.36, Math.PI * 0.72);
+      const counterTop = new THREE.Mesh(topArcGeo, MAT.deskWood);
+      counterTop.position.set(0, 1.04, -0.85);
+      counterGroup.add(counterTop);
+      worldGroup.add(counterGroup);
+
+      // 2 Sillas de recepcionistas detrás del mostrador
+      createOfficeChair(recX - 0.75, 0.35, 0);
+      createOfficeChair(recX + 0.75, 0.35, 0);
+
+      // Sala de espera frontal: 2 sillones grises individuales y mesa redonda central
+      function createArmchair(ax, az, rotY) {
+        const g = new THREE.Group();
+        g.position.set(ax, 0, az);
+        g.rotation.y = rotY;
+        addBox(0.95, 0.34, 0.88, MAT.sofaGrey, 0, 0.32, 0, g);
+        addBox(0.95, 0.52, 0.22, MAT.sofaGrey, 0, 0.62, -0.33, g);
+        addBox(0.18, 0.44, 0.88, MAT.sofaGrey, -0.4, 0.52, 0, g);
+        addBox(0.18, 0.44, 0.88, MAT.sofaGrey, 0.4, 0.52, 0, g);
+        worldGroup.add(g);
+      }
+      createArmchair(recX - 2.15, 4.1, Math.PI * 0.35);
+      createArmchair(recX + 2.15, 4.1, -Math.PI * 0.35);
+
+      // Mesa redonda central de madera
+      const coffeeTable = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.06, 24), MAT.deskWood);
+      coffeeTable.position.set(recX, 0.42, 4.2);
+      coffeeTable.castShadow = true;
+      worldGroup.add(coffeeTable);
+      const coffeeBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.35, 0.4, 16), MAT.darkMetal);
+      coffeeBase.position.set(recX, 0.21, 4.2);
+      worldGroup.add(coffeeBase);
+
+      // Acceso principal frontal: Columnas moradas exteriores y cancelería acristalada
+      addBox(0.65, 2.75, 0.65, MAT.purpleAccent, -2.0, 1.38, 6.5);
+      addBox(0.65, 2.75, 0.65, MAT.purpleAccent, 8.2, 1.38, 6.5);
+      createGlassPartition(-1.65, 6.5, 7.85, 6.5, 2.25);
+      createPottedPlant(-2.8, 7.2, 1.15);
+      createPottedPlant(9.0, 7.2, 1.15);
+
+      // Letrero con el logotipo real de NEXORA sobre el acceso principal
+      addBox(1.9, 1.9, 0.1, MAT.purpleAccent, 3.1, 2.55, 6.7, worldGroup, false, false);
+      new THREE.TextureLoader().load('img/logo.png', (logoTex) => {
+        logoTex.colorSpace = THREE.SRGBColorSpace;
+        const ratio = (logoTex.image && logoTex.image.width) ? logoTex.image.height / logoTex.image.width : 1;
+        const signMat = new THREE.MeshStandardMaterial({ map: logoTex, transparent: true, roughness: 0.35 });
+        const signPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55 * ratio), signMat);
+        signPlane.position.set(3.1, 2.55, 6.78);
+        worldGroup.add(signPlane);
+      });
+
+      // Postes de luz flanqueando el acceso principal
+      createStreetLamp(-2.0, 8.6);
+      createStreetLamp(8.2, 8.6);
+
+      // -----------------------------------------------------------------------
+      // 13. EXTERIOR FRONTAL: ÁREA VERDE, ACCESO PEATONAL Y ESTACIONAMIENTO
+      // -----------------------------------------------------------------------
+      // Camino de adoquín gris claro hacia la entrada principal
+      addBox(12.2, 0.14, 7.2, MAT.pavement, 3.1, 0.07, 10.2, worldGroup, false, true);
+
+      // Área Verde (Frontal Izquierda: X de -15.2 a -3.0, Z de 6.6 a 13.8)
+      addBox(12.2, 0.16, 7.2, MAT.grass, -9.1, 0.08, 10.2, worldGroup, false, true);
+
+      // Árboles frondosos en el jardín frontal y lateral izquierdo
+      createOutdoorTree(-13.8, 11.8, 1.15);
+      createOutdoorTree(-4.6, 11.6, 1.05);
+      createOutdoorTree(-16.6, -7.5, 1.2);
+      createOutdoorTree(-16.6, -1.2, 1.15);
+      createOutdoorTree(-16.6, 5.2, 1.1);
+
+      // Dos bancas de madera en el área verde
+      function createParkBench(bx, bz, rotY = 0) {
+        const g = new THREE.Group();
+        g.position.set(bx, 0.16, bz);
+        g.rotation.y = rotY;
+        addBox(1.6, 0.06, 0.5, MAT.deskWood, 0, 0.42, 0, g);
+        addBox(1.6, 0.42, 0.06, MAT.deskWood, 0, 0.65, -0.22, g);
+        addBox(0.08, 0.42, 0.45, MAT.darkMetal, -0.68, 0.21, 0, g);
+        addBox(0.08, 0.42, 0.45, MAT.darkMetal, 0.68, 0.21, 0, g);
+        worldGroup.add(g);
+      }
+      createParkBench(-11.2, 8.2, 0);
+      createParkBench(-6.8, 12.6, Math.PI);
+
+      // Mesa exterior con sombrilla blanca y sillas en el jardín
+      const umbX = -9.1, umbZ = 10.4;
+      const patioTable = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.06, 20), MAT.wallWhite);
+      patioTable.position.set(umbX, 0.85, umbZ);
+      patioTable.castShadow = true;
+      worldGroup.add(patioTable);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.5, 10), MAT.darkMetal);
+      pole.position.set(umbX, 1.4, umbZ);
+      worldGroup.add(pole);
+      const umbrella = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.65, 16), MAT.wallWhite);
+      umbrella.position.set(umbX, 2.65, umbZ);
+      umbrella.castShadow = true;
+      worldGroup.add(umbrella);
+
+      // Estacionamiento Frontal Derecho (X de 9.2 a 16.2, Z de 6.6 a 13.8)
+      addBox(7.0, 0.14, 7.2, MAT.asphalt, 12.7, 0.07, 10.2, worldGroup, false, true);
+
+      // Líneas amarillas divisorias de cajones
+      addBox(0.14, 0.02, 5.4, MAT.yellowLine, 9.8, 0.15, 10.3, worldGroup, false, true);
+      addBox(0.14, 0.02, 5.4, MAT.yellowLine, 12.7, 0.15, 10.3, worldGroup, false, true);
+      addBox(0.14, 0.02, 5.4, MAT.yellowLine, 15.6, 0.15, 10.3, worldGroup, false, true);
+
+      // Cajón Azul de Accesibilidad (Derecha)
+      const accPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.65, 5.2), MAT.accessibleBlue);
+      accPlane.rotation.x = -Math.PI / 2;
+      accPlane.position.set(14.15, 0.155, 10.3);
+      worldGroup.add(accPlane);
+
+      // Automóvil Sedán Plateado Estilizado en 3D en el cajón izquierdo (X = 11.25)
+      const car = new THREE.Group();
+      car.position.set(11.25, 0.15, 10.4);
+      // Carrocería inferior
+      addBox(1.78, 0.52, 4.15, MAT.carSilver, 0, 0.42, 0, car);
+      // Cabina superior
+      addBox(1.52, 0.46, 2.15, MAT.carSilver, 0, 0.88, -0.15, car);
+      // Parabrisas y ventanas oscuras
+      addBox(1.54, 0.36, 1.95, MAT.carGlass, 0, 0.88, -0.15, car);
+      // 4 Llantas
+      const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16);
+      wheelGeo.rotateZ(Math.PI / 2);
+      [[-0.86, 1.25], [0.86, 1.25], [-0.86, -1.25], [0.86, -1.25]].forEach(([wx, wz]) => {
+        const w = new THREE.Mesh(wheelGeo, MAT.chairBlack);
+        w.position.set(wx, 0.32, wz);
+        w.castShadow = true;
+        car.add(w);
+      });
+      worldGroup.add(car);
+    }
+
+    buildClinic();
+
+    // =========================================================================
+    // 8. ETIQUETAS FLOTANTES (BADGES MORADOS PROYECTADOS) Y BARRA INFERIOR
+    // =========================================================================
+    const labelsLayer = document.getElementById('labels-layer');
+    const deptBar = document.getElementById('dept-bar');
+    const infoCard = document.getElementById('info-card');
+    const infoTitle = document.getElementById('info-title');
+    const infoDesc = document.getElementById('info-desc');
+    const infoIcon = document.getElementById('info-icon');
+
+    const badgeElements = [];
+    let labelsVisible = true;
+    let activeZoneId = null;
+
+    // Animación suave de cámara hacia un objetivo
+    let cameraTween = null;
+
+    function focusOnZone(zone) {
+      activeZoneId = zone.id;
+      badgeElements.forEach(b => {
+        b.el.classList.toggle('active', b.zone.id === zone.id);
+      });
+
+      // Actualizar tarjeta de información
+      infoTitle.textContent = zone.title;
+      infoDesc.textContent = zone.desc;
+      infoIcon.innerHTML = ICONS[zone.icon];
+      infoCard.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+
+      // Calcular posición de cámara enfocada en el departamento
+      const targetPos = zone.pos.clone().add(zone.camOffset);
+      const targetLook = new THREE.Vector3(zone.pos.x, 0.5, zone.pos.z);
+
+      cameraTween = {
+        startPos: camera.position.clone(),
+        endPos: targetPos,
+        startTarget: controls.target.clone(),
+        endTarget: targetLook,
+        progress: 0
+      };
+    }
+
+    function resetCamera() {
+      activeZoneId = null;
+      badgeElements.forEach(b => b.el.classList.remove('active'));
+      infoCard.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+      cameraTween = {
+        startPos: camera.position.clone(),
+        endPos: DEFAULT_CAM_POS.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: DEFAULT_TARGET.clone(),
+        progress: 0
+      };
+    }
+
+    function setTopView() {
+      activeZoneId = null;
+      badgeElements.forEach(b => b.el.classList.remove('active'));
+      infoCard.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+      cameraTween = {
+        startPos: camera.position.clone(),
+        endPos: new THREE.Vector3(0, 42, 0.8),
+        startTarget: controls.target.clone(),
+        endTarget: new THREE.Vector3(0, 0, 0.5),
+        progress: 0
+      };
+    }
+
+    ZONES.forEach(zone => {
+      // Crear etiqueta flotante estilo badge morado
+      const el = document.createElement('div');
+      el.className = 'nexora-badge';
+      el.innerHTML = `
+        <div class="badge-icon-circle">${ICONS[zone.icon]}</div>
+        <div class="badge-pill">${zone.title}</div>
+      `;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        focusOnZone(zone);
+      });
+      labelsLayer.appendChild(el);
+      badgeElements.push({ zone, el });
+
+      // Crear botón de acceso rápido en la barra inferior
+      const btn = document.createElement('button');
+      btn.className = 'shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-slate-700 hover:bg-[#5B2C6F] hover:text-white transition whitespace-nowrap';
+      btn.textContent = zone.short;
+      btn.addEventListener('click', () => focusOnZone(zone));
+      deptBar.appendChild(btn);
+    });
+
+    // Proyección 3D -> 2D en cada cuadro para mantener las etiquetas ancladas con precisión
+    const tempVec = new THREE.Vector3();
+    function updateLabelsProjection() {
+      if (!labelsVisible) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      for (let i = 0; i < badgeElements.length; i++) {
+        const { zone, el } = badgeElements[i];
+        tempVec.copy(zone.pos);
+        tempVec.project(camera);
+
+        // Ocultar si queda detrás de la cámara
+        if (tempVec.z > 1) {
+          el.style.opacity = '0';
+          continue;
+        }
+
+        const x = (tempVec.x * 0.5 + 0.5) * w;
+        const y = (-tempVec.y * 0.5 + 0.5) * h;
+
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.opacity = '1';
+        el.style.zIndex = Math.round((1 - tempVec.z) * 100);
+      }
+    }
+
+    // =========================================================================
+    // 9. EVENTOS DE INTERFAZ Y CONTROLES DE USUARIO
+    // =========================================================================
+    document.getElementById('btn-reset').addEventListener('click', resetCamera);
+    document.getElementById('btn-top').addEventListener('click', setTopView);
+    document.getElementById('btn-close-info').addEventListener('click', () => {
+      infoCard.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+      activeZoneId = null;
+      badgeElements.forEach(b => b.el.classList.remove('active'));
+    });
+
+    document.getElementById('btn-labels').addEventListener('click', () => {
+      labelsVisible = !labelsVisible;
+      labelsLayer.style.display = labelsVisible ? 'block' : 'none';
+      document.getElementById('lbl-toggle-text').textContent = labelsVisible ? 'Etiquetas: ON' : 'Etiquetas: OFF';
+    });
+
+    let isWarmEvening = false;
+    document.getElementById('btn-lighting').addEventListener('click', () => {
+      isWarmEvening = !isWarmEvening;
+      const lbl = document.getElementById('light-toggle-text');
+      if (isWarmEvening) {
+        scene.background = createSkyGradientTexture('#3a2a52', '#ffb469');
+        scene.fog.color.setHex(0x1b1526);
+        sunLight.color.setHex(0xffb469);
+        sunLight.intensity = 1.45;
+        sunLight.position.set(-22, 16, 18);
+        hemiLight.intensity = 0.65;
+        lbl.textContent = 'Tarde';
+      } else {
+        scene.background = createSkyGradientTexture('#6a5aa0', '#282433');
+        scene.fog.color.setHex(0x282433);
+        sunLight.color.setHex(0xfff4e0);
+        sunLight.intensity = 1.55;
+        sunLight.position.set(18, 32, 22);
+        hemiLight.intensity = 0.85;
+        lbl.textContent = 'Día';
+      }
+      streetLights.forEach(s => {
+        s.light.intensity = isWarmEvening ? 1.3 : 0;
+        s.head.material.emissive.setHex(isWarmEvening ? 0xffcf80 : 0x000000);
+        s.head.material.emissiveIntensity = isWarmEvening ? 1.1 : 0;
+      });
+    });
+
+    // Interrumpir animación de cámara si el usuario arrastra manualmente
+    controls.addEventListener('start', () => {
+      cameraTween = null;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 10. BUCLE DE RENDERIZADO PRINCIPAL
+    // =========================================================================
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (cameraTween) {
+        cameraTween.progress += 0.035;
+        const t = Math.min(cameraTween.progress, 1);
+        // Ease-out cúbico
+        const ease = 1 - Math.pow(1 - t, 3);
+        camera.position.lerpVectors(cameraTween.startPos, cameraTween.endPos, ease);
+        controls.target.lerpVectors(cameraTween.startTarget, cameraTween.endTarget, ease);
+        if (t >= 1) cameraTween = null;
+      }
+
+      controls.update();
+      updateLabelsProjection();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('load', () => {
+      animate();
+      const loader = document.getElementById('loader-screen');
+      setTimeout(() => {
+        loader.classList.add('opacity-0');
+        setTimeout(() => loader.remove(), 500);
+      }, 450);
+    });
+  </script>
+</body>
+</html>
